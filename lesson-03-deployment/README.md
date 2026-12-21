@@ -86,7 +86,7 @@ NAME                                   DESIRED   CURRENT   READY   AGE
 replicaset.apps/scoreboard-77d45cd69   1         1         1       1s
 
 NAME                             READY   STATUS    RESTARTS   AGE
-pod/scoreboard-77d45cd69-9k8pr   3/3     Running   0          1s
+pod/scoreboard-77d45cd69-b8ljt   3/3     Running   0          1s
 ```
 
 The Deployment made a *ReplicaSet*, and the ReplicaSet made the Pod. The ReplicaSet's job is to keep the right number of Pods running. The Pod's name is the ReplicaSet's name plus a unique ending.
@@ -102,16 +102,16 @@ kubectl get pods
 ```
 
 ```text
-pod/scoreboard-77d45cd69-9k8pr
+pod/scoreboard-77d45cd69-b8ljt
 ```
 
 ```text
-pod "scoreboard-77d45cd69-9k8pr" deleted from default namespace
+pod "scoreboard-77d45cd69-b8ljt" deleted from default namespace
 ```
 
 ```text
 NAME                         READY   STATUS              RESTARTS   AGE
-scoreboard-77d45cd69-6xvvr   0/3     ContainerCreating   0          2s
+scoreboard-77d45cd69-g6zz6   0/3     ContainerCreating   0          2s
 ```
 
 A new Pod, with a new name. The ReplicaSet saw one Pod missing and made another.
@@ -138,8 +138,8 @@ deployment "scoreboard" successfully rolled out
 
 ```text
 NAME                         READY   STATUS    RESTARTS   AGE   IP           NODE                NOMINATED NODE   READINESS GATES
-scoreboard-77d45cd69-6xvvr   3/3     Running   0          39s   10.244.1.2   zero2prod-worker2   <none>           <none>
-scoreboard-77d45cd69-8gspj   3/3     Running   0          37s   10.244.3.6   zero2prod-worker    <none>           <none>
+scoreboard-77d45cd69-g6zz6   3/3     Running   0          20s   10.244.1.2   zero2prod-worker2   <none>           <none>
+scoreboard-77d45cd69-z8ls8   3/3     Running   0          18s   10.244.2.6   zero2prod-worker    <none>           <none>
 ```
 
 Open a tunnel to each copy. `&` runs each one in the background, and `>/dev/null 2>&1` hides its messages:
@@ -151,7 +151,7 @@ kubectl port-forward $P2 4001:8080 >/dev/null 2>&1 &
 ```
 
 ```text
-pod/scoreboard-77d45cd69-6xvvr pod/scoreboard-77d45cd69-8gspj
+pod/scoreboard-77d45cd69-g6zz6 pod/scoreboard-77d45cd69-z8ls8
 ```
 
 Score a six on the first copy, then ask both for the score:
@@ -163,15 +163,15 @@ curl -s localhost:4001/api/score
 ```
 
 ```text
-{"title":"IND vs AUS, 1st T20","batting":"IND","bowling":"AUS","runs":6,"wickets":0,"balls":1,"overs":"0.1","run_rate":36.0,"last_balls":["6"],"innings_over":false,"version":"1.0.0","served_by":"scoreboard-77d45cd69-6xvvr"}
+{"title":"IND vs AUS, 1st T20","batting":"IND","bowling":"AUS","runs":6,"wickets":0,"balls":1,"overs":"0.1","run_rate":36.0,"last_balls":["6"],"innings_over":false,"version":"1.0.0","served_by":"scoreboard-77d45cd69-g6zz6"}
 ```
 
 ```text
-{"title":"IND vs AUS, 1st T20","batting":"IND","bowling":"AUS","runs":6,"wickets":0,"balls":1,"overs":"0.1","run_rate":36.0,"last_balls":["6"],"innings_over":false,"version":"1.0.0","served_by":"scoreboard-77d45cd69-6xvvr"}
+{"title":"IND vs AUS, 1st T20","batting":"IND","bowling":"AUS","runs":6,"wickets":0,"balls":1,"overs":"0.1","run_rate":36.0,"last_balls":["6"],"innings_over":false,"version":"1.0.0","served_by":"scoreboard-77d45cd69-g6zz6"}
 ```
 
 ```text
-{"title":"IND vs AUS, 1st T20","batting":"IND","bowling":"AUS","runs":0,"wickets":0,"balls":0,"overs":"0.0","run_rate":0.0,"last_balls":[],"innings_over":false,"version":"1.0.0","served_by":"scoreboard-77d45cd69-8gspj"} 
+{"title":"IND vs AUS, 1st T20","batting":"IND","bowling":"AUS","runs":0,"wickets":0,"balls":0,"overs":"0.0","run_rate":0.0,"last_balls":[],"innings_over":false,"version":"1.0.0","served_by":"scoreboard-77d45cd69-z8ls8"} 
 ```
 
 Two copies, two different scores. Each Pod has its own `db` container, so each copy keeps its own database. Copying the whole Pod copied the database too.
@@ -201,4 +201,4 @@ Lesson 4: Labels, Selectors and Namespaces. It starts from this problem: two cop
 | Docker Engine | 29.9.3 |
 | Docker Compose | v5.7.1 |
 
-Validated twice from a fresh cluster on 2026-12-17, on macOS (Apple silicon) with Docker Desktop. Names, IP addresses and times will differ on your machine.
+Validated twice from a fresh cluster on 2026-12-21, on macOS (Apple silicon) with Docker Desktop. Names, IP addresses and times will differ on your machine.
