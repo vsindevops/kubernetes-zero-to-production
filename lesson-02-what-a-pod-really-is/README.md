@@ -2,6 +2,8 @@
 
 ▶ **Video:** goes live on Saturday 16 January 2027 at 9 PM IST.
 
+📄 **Cheat sheet:** [one page](CHEATSHEET.md) with the map, the commands and the failure signs.
+
 **Goal:** find out what a Pod really is by breaking one: two containers in one Pod can't listen on the same port.
 
 [`start/`](start) is where [lesson 1](../lesson-01-why-kubernetes-exists) ended: the app as one Pod with three containers.
@@ -60,29 +62,29 @@ pod/scoreboard created
 ```
 
 ```text
-NAME         READY   STATUS              RESTARTS   AGE
-scoreboard   0/3     ContainerCreating   0          1s
+NAME         READY   STATUS    RESTARTS   AGE
+scoreboard   3/3     Running   0          0s
 ```
 
-A few seconds later:
+Depending on the node, you'll see `3/3 Running` or `0/3 ContainerCreating` (that node is still downloading the images). Either way, a few seconds later, look again. Add `-o wide` this time, to see the Pod's IP address and node too:
 
 ```bash
-kubectl get pods
+kubectl get pods -o wide
 ```
 
 ```text
-NAME         READY   STATUS   RESTARTS     AGE
-scoreboard   2/3     Error    1 (2s ago)   3s
+NAME         READY   STATUS   RESTARTS     AGE   IP           NODE                NOMINATED NODE   READINESS GATES
+scoreboard   2/3     Error    1 (2s ago)   3s    10.244.3.3   zero2prod-worker2   <none>           <none>
 ```
 
 And a minute and a half after that:
 
 ```text
-NAME         READY   STATUS   RESTARTS      AGE
-scoreboard   2/3     Error    3 (78s ago)   93s
+NAME         READY   STATUS   RESTARTS      AGE   IP           NODE                NOMINATED NODE   READINESS GATES
+scoreboard   2/3     Error    3 (74s ago)   93s   10.244.3.3   zero2prod-worker2   <none>           <none>
 ```
 
-`READY 2/3`: one of the three containers isn't running, and `RESTARTS` keeps climbing. `STATUS` says `Error` most of the time. Now and then it says `CrashLoopBackOff`, and for a second after each restart even `3/3 Running`. They all point at the same problem: a container keeps stopping, and Kubernetes keeps starting it again.
+`READY 2/3`: one of the three containers isn't running, and `RESTARTS` keeps climbing. The `IP` stays the same: step 4 shows why. `STATUS` says `Error` most of the time. Now and then it says `CrashLoopBackOff`, and for a second after each restart even `3/3 Running`. They all point at the same problem: a container keeps stopping, and Kubernetes keeps starting it again. `STATUS` is only kubectl's summary of the latest recorded state, so watch `RESTARTS`: if it keeps climbing, it's a crash loop.
 
 ## 2. Find the cause
 
@@ -95,7 +97,7 @@ kubectl describe pod scoreboard
 ```text
 ...
   api:
-    Container ID:   containerd://a4e30ffae9c6eefc6dd3121ad4e2cf2be3e6f5e13d9f45d7540db19cc8f30b6f
+    Container ID:   containerd://6824a010e7cdfb332abdf5de87ca3c7af487fbf6943aefc84df466c4aa2caac7
     Image:          ghcr.io/vsindevops/scoreboard-api:1.0.0
     Image ID:       ghcr.io/vsindevops/scoreboard-api@sha256:97dd264e05dd4a6dfeb1de5fc92c09b0f0952dd4bee415f15e2ad0a0d7b85d89
     Port:           <none>
@@ -103,30 +105,30 @@ kubectl describe pod scoreboard
     State:          Terminated
       Reason:       Error
       Exit Code:    1
-      Started:      Mon, 21 Dec 2026 13:37:38 +0530
-      Finished:     Mon, 21 Dec 2026 13:37:38 +0530
+      Started:      Mon, 21 Dec 2026 14:13:13 +0530
+      Finished:     Mon, 21 Dec 2026 14:13:14 +0530
     Last State:     Terminated
       Reason:       Error
       Exit Code:    1
-      Started:      Mon, 21 Dec 2026 13:37:10 +0530
-      Finished:     Mon, 21 Dec 2026 13:37:10 +0530
+      Started:      Mon, 21 Dec 2026 14:12:44 +0530
+      Finished:     Mon, 21 Dec 2026 14:12:45 +0530
     Ready:          False
     Restart Count:  3
 ...
 Events:
   Type     Reason     Age                From               Message
   ----     ------     ----               ----               -------
-  Normal   Scheduled  94s                default-scheduler  Successfully assigned default/scoreboard to zero2prod-worker
-  Normal   Pulled     93s                kubelet            spec.containers{web}: Container image "ghcr.io/vsindevops/scoreboard-web:1.0.0" already present on machine and can be accessed by the pod
-  Normal   Created    93s                kubelet            spec.containers{web}: Container created
-  Normal   Started    93s                kubelet            spec.containers{web}: Container started
-  Normal   Pulled     93s                kubelet            spec.containers{db}: Container image "postgres:18.7-alpine" already present on machine and can be accessed by the pod
-  Normal   Created    93s                kubelet            spec.containers{db}: Container created
-  Normal   Started    93s                kubelet            spec.containers{db}: Container started
-  Normal   Pulled     51s (x4 over 93s)  kubelet            spec.containers{api}: Container image "ghcr.io/vsindevops/scoreboard-api:1.0.0" already present on machine and can be accessed by the pod
-  Normal   Created    51s (x4 over 93s)  kubelet            spec.containers{api}: Container created
-  Normal   Started    51s (x4 over 93s)  kubelet            spec.containers{api}: Container started
-  Warning  BackOff    50s (x3 over 91s)  kubelet            spec.containers{api}: Back-off restarting failed container api in pod scoreboard_default(031c2808-78d1-4ff3-b407-82c35ac706e7)
+  Normal   Scheduled  94s                default-scheduler  Successfully assigned default/scoreboard to zero2prod-worker2
+  Normal   Pulled     94s                kubelet            spec.containers{web}: Container image "ghcr.io/vsindevops/scoreboard-web:1.0.0" already present on machine and can be accessed by the pod
+  Normal   Created    94s                kubelet            spec.containers{web}: Container created
+  Normal   Started    94s                kubelet            spec.containers{web}: Container started
+  Normal   Pulled     94s                kubelet            spec.containers{db}: Container image "postgres:18.7-alpine" already present on machine and can be accessed by the pod
+  Normal   Created    94s                kubelet            spec.containers{db}: Container created
+  Normal   Started    94s                kubelet            spec.containers{db}: Container started
+  Normal   Pulled     47s (x4 over 94s)  kubelet            spec.containers{api}: Container image "ghcr.io/vsindevops/scoreboard-api:1.0.0" already present on machine and can be accessed by the pod
+  Normal   Created    47s (x4 over 94s)  kubelet            spec.containers{api}: Container created
+  Normal   Started    47s (x4 over 94s)  kubelet            spec.containers{api}: Container started
+  Warning  BackOff    46s (x3 over 91s)  kubelet            spec.containers{api}: Back-off restarting failed container api in pod scoreboard_default(d485106e-4685-49bf-a9e1-ccfd81cf4016)
 ```
 
 `api` stopped with exit code 1, and Kubernetes keeps restarting it, with a back-off: a wait before each new try.
@@ -152,8 +154,8 @@ kubectl logs scoreboard -c api
 ```
 
 ```text
-2026-12-21T08:07:38Z INFO    scoreboard-api 1.0.0 starting (host scoreboard, port 8080)
-2026-12-21T08:07:38Z ERROR   cannot listen on port 8080: [Errno 98] Address already in use
+2026-12-21T08:44:01Z INFO    scoreboard-api 1.0.0 starting (host scoreboard, port 8080)
+2026-12-21T08:44:01Z ERROR   cannot listen on port 8080: [Errno 98] Address already in use
 ```
 
 There it is: `api` wants port 8080, and something already has it.
@@ -165,10 +167,21 @@ kubectl logs scoreboard -c api --previous
 ```
 
 ```text
-unable to retrieve container logs for containerd://fc5c303317b8d0d4a9cfc718065f06b11702f4ae20b7a850a0e7b9e32a1e8ea0
+unable to retrieve container logs for containerd://6824a010e7cdfb332abdf5de87ca3c7af487fbf6943aefc84df466c4aa2caac7
 ```
 
-Kubernetes keeps only the most recent stopped copy of each container. While `STATUS` says `Error`, that copy is the run `-c api` just showed you, so there is nothing older. Once `api` has restarted, `--previous` shows the crashed run.
+In this run, it asked for the container `describe` showed a moment ago. Check the Pod again:
+
+```bash
+kubectl get pod scoreboard -o wide
+```
+
+```text
+NAME         READY   STATUS   RESTARTS      AGE   IP           NODE                NOMINATED NODE   READINESS GATES
+scoreboard   2/3     Error    4 (49s ago)   97s   10.244.3.3   zero2prod-worker2   <none>           <none>
+```
+
+One more restart than `describe` counted: while you read `describe`, `api` crashed again, so describe's run became the run before. Kubernetes keeps only the most recent stopped copy of each container. While `STATUS` says `Error`, that copy is the run `-c api` just showed you, and the run before it is already gone. `--previous` works again once `STATUS` shows `CrashLoopBackOff` or `Running`.
 
 Source: [kubelet reference: `--maximum-dead-containers-per-container`, default 1](https://v1-37.docs.kubernetes.io/docs/reference/command-line-tools-reference/kubelet/)
 
@@ -176,7 +189,7 @@ Source: [kubelet reference: `--maximum-dead-containers-per-container`, default 1
 
 A Pod has one network, and every container in it shares that network's IP address and ports. That's why `web` could reach the API on `localhost` in lesson 1. It also means two containers in a Pod can't listen on the same port.
 
-`web` (nginx) starts first and takes 8080. Now `api` wants 8080 too, so it can't listen, and it exits. Kubernetes restarts it, and it exits again. Each time, Kubernetes waits longer before the next try. The docs give the waits as 10 seconds, then 20, then 40, doubling up to 5 minutes. Measured on this lab: the first restart came after 1 second, then the waits were 13, 21, 60, 89 and 161 seconds.
+`web` (nginx) starts first and takes 8080. Now `api` wants 8080 too, so it can't listen, and it exits. Kubernetes restarts it, and it exits again. Each time, Kubernetes waits longer before the next try. The docs say the first restart comes at once; after that, the wait starts at 10 seconds and doubles, up to 5 minutes. Measured on this lab: 1 second, then 13, 21, 60, 89 and 161 seconds. Never shorter than the docs, sometimes longer.
 
 Sources: [Pods: resource sharing and communication](https://v1-37.docs.kubernetes.io/docs/concepts/workloads/pods/#resource-sharing-and-communication), [Pod lifecycle: container restarts](https://v1-37.docs.kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#restart-policy)
 
@@ -207,8 +220,10 @@ pod/scoreboard condition met
 
 ```text
 NAME         READY   STATUS    RESTARTS   AGE   IP           NODE               NOMINATED NODE   READINESS GATES
-scoreboard   3/3     Running   0          1s    10.244.2.4   zero2prod-worker   <none>           <none>
+scoreboard   3/3     Running   0          20s   10.244.1.2   zero2prod-worker   <none>           <none>
 ```
+
+Compare it with the broken Pod in step 1: a different `IP`, and here even a different `NODE`. Same name, but a new Pod.
 
 ```bash
 kubectl describe pod scoreboard
@@ -218,19 +233,19 @@ kubectl describe pod scoreboard
 ...
 Containers:
   web:
-    Container ID:   containerd://c892d66edc5f620cdbd243b5546ea3a44d145b9b9df03ee2ac75f8c5961af09b
+    Container ID:   containerd://1355076d2818155d3201a23d6f1122a975e05abe77ecef7c291985b85e54b0cf
     Image:          ghcr.io/vsindevops/scoreboard-web:1.0.0
     Image ID:       ghcr.io/vsindevops/scoreboard-web@sha256:9863c0064d9b04764d5908b16bbda3d2236cf4942a89ff84a0237d4179864d36
     Port:           8080/TCP
 ...
   api:
-    Container ID:   containerd://54cabf265cd38c776b5cbddf06386be5ff129542a0673d1eb86c7094b91efa8f
+    Container ID:   containerd://94f29e66bc979ebf08b7e34863f4e704bbf6edaf5b55f925849ac78cfa99ee33
     Image:          ghcr.io/vsindevops/scoreboard-api:1.0.0
     Image ID:       ghcr.io/vsindevops/scoreboard-api@sha256:97dd264e05dd4a6dfeb1de5fc92c09b0f0952dd4bee415f15e2ad0a0d7b85d89
     Port:           8000/TCP
 ...
   db:
-    Container ID:   containerd://f948ca3da8e831c63b7d95e3baebe0fcf77d9eb9d1aba44a7269cba0f6dec88c
+    Container ID:   containerd://fbe3a341d62a50155bbfabbb4069c62aeaf5f2d04ced0c0d76d130978c5890fc
     Image:          postgres:18.7-alpine
     Image ID:       docker.io/library/postgres@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     Port:           5432/TCP
@@ -266,14 +281,13 @@ docker exec $NODE crictl pods
 ```
 
 ```text
-POD ID              CREATED              STATE               NAME                NAMESPACE           ATTEMPT             RUNTIME
-500406d24c241       2 seconds ago        Ready               scoreboard          default             0                   (default)
-0bc86a8db0abd       About a minute ago   NotReady            scoreboard          default             0                   (default)
-bdc6d9dc7d90f       2 minutes ago        Ready               kube-proxy-pxrxc    kube-system         0                   (default)
-d9e7b984d3f0e       2 minutes ago        Ready               kindnet-bcgqj       kube-system         0                   (default)
+POD ID              CREATED             STATE               NAME                NAMESPACE           ATTEMPT             RUNTIME
+0a20cd17a0cdf       22 seconds ago      Ready               scoreboard          default             0                   (default)
+815adb816d982       2 minutes ago       Ready               kube-proxy-k55m8    kube-system         0                   (default)
+ece8b7ecb26be       2 minutes ago       Ready               kindnet-nb7zp       kube-system         0                   (default)
 ```
 
-Two `scoreboard` sandboxes. The `Ready` one is your Pod. The `NotReady` one belonged to the broken Pod you deleted at the start of step 3: its containers are gone, and the node clears the sandbox away later. Now the containers:
+Three sandboxes: your Pod, and `kube-proxy` and `kindnet`, two Pods the cluster runs for itself on every node. If your new Pod landed on the same node as the broken one, you'll also see a `NotReady` `scoreboard` sandbox. That one belonged to the Pod you deleted at the start of step 3: its containers are gone, and the node clears it away later. Now the containers:
 
 ```bash
 docker exec $NODE crictl ps
@@ -281,11 +295,11 @@ docker exec $NODE crictl ps
 
 ```text
 CONTAINER           IMAGE               CREATED             STATE               NAME                ATTEMPT             POD ID              POD                 NAMESPACE
-f948ca3da8e83       cb8dc84633e5a       3 seconds ago       Running             db                  0                   500406d24c241       scoreboard          default
-54cabf265cd38       9e564b1dc3647       3 seconds ago       Running             api                 0                   500406d24c241       scoreboard          default
-c892d66edc5f6       07b026a23c4a1       3 seconds ago       Running             web                 0                   500406d24c241       scoreboard          default
-93074c9f14021       8e13ccc0aaa68       2 minutes ago       Running             kindnet-cni         0                   d9e7b984d3f0e       kindnet-bcgqj       kube-system
-a137ab972f818       550b682d81d41       2 minutes ago       Running             kube-proxy          0                   bdc6d9dc7d90f       kube-proxy-pxrxc    kube-system
+fbe3a341d62a5       cb8dc84633e5a       4 seconds ago       Running             db                  0                   0a20cd17a0cdf       scoreboard          default
+94f29e66bc979       9e564b1dc3647       13 seconds ago      Running             api                 0                   0a20cd17a0cdf       scoreboard          default
+1355076d28181       07b026a23c4a1       18 seconds ago      Running             web                 0                   0a20cd17a0cdf       scoreboard          default
+10bc8b0953b62       8e13ccc0aaa68       2 minutes ago       Running             kindnet-cni         0                   ece8b7ecb26be       kindnet-nb7zp       kube-system
+8e458e6be07f6       550b682d81d41       2 minutes ago       Running             kube-proxy          0                   815adb816d982       kube-proxy-k55m8    kube-system
 ```
 
 `web`, `api` and `db` share one `POD ID`: they all live in the same sandbox. Each sandbox also runs one tiny process, `pause`:
@@ -295,14 +309,56 @@ docker exec $NODE pgrep -a pause
 ```
 
 ```text
-353 /pause
-359 /pause
-1775 /pause
+351 /pause
+358 /pause
+715 /pause
 ```
 
-One `pause` for each `Ready` sandbox: yours, plus `kube-proxy` and `kindnet`, two Pods the cluster itself runs on every node. `pause` holds the Pod's network open, and the Pod's containers join it. That is what a Pod really is: a shared network, with containers inside. If a container crashes and restarts, as `api` did, the network stays.
+One `pause` for each `Ready` sandbox: yours, `kube-proxy`'s and `kindnet`'s. `crictl ps` doesn't list them. `pause` holds the Pod's network open, and the Pod's containers join it. That is what a Pod really is: a shared network, with containers inside. If a container crashes and restarts, as `api` did, the network stays: that's why the Pod's IP didn't change in step 1.
 
 Sources: [Windows containers in Kubernetes: pause container](https://v1-37.docs.kubernetes.io/docs/concepts/windows/intro/#pause-container) (it covers Linux too), [Debugging Kubernetes nodes with crictl](https://v1-37.docs.kubernetes.io/docs/tasks/debug/debug-cluster/crictl/)
+
+## 5. The same crash in plain Docker
+
+Docker can share a network too. `--network container:<name>` starts a container inside another container's network. (The video shows this step in chapter 6, while the broken Pod is still crashing. It doesn't touch the cluster, so you can run it at any point.)
+
+Start `web` on its own, then start the API inside `web`'s network, on port 8080:
+
+```bash
+docker run -d --name l2-web -e API_URL=http://localhost:8000 ghcr.io/vsindevops/scoreboard-web:1.0.0
+docker run --rm --network container:l2-web -e PORT=8080 ghcr.io/vsindevops/scoreboard-api:1.0.0
+echo $?
+```
+
+```text
+11b8749633216a611df9785d510ca48561206ece98070795b1058735df334f1d
+```
+
+```text
+2026-12-21T08:44:35Z INFO    scoreboard-api 1.0.0 starting (host 11b874963321, port 8080)
+2026-12-21T08:44:35Z ERROR   cannot listen on port 8080: [Errno 98] Address already in use
+...
+```
+
+```text
+1
+```
+
+The same error, and exit code 1, with no Kubernetes involved. (The first line is `web`'s container ID, and the API took it as its host name. Docker Desktop then adds a `What's next` tip, left out here.) On its own network, a Docker container gets its own IP address, so the API could have port 8080 there. Here it shares `web`'s.
+
+That is a Pod's network, with one difference. In a Pod, none of your containers holds the network: `pause` does (step 4). So any of your containers can crash and restart, and the network stays.
+
+Clean up:
+
+```bash
+docker rm -f l2-web
+```
+
+```text
+l2-web
+```
+
+Sources: [Docker: container networks](https://docs.docker.com/engine/network/#container-networks), [Docker: IP addresses](https://docs.docker.com/engine/network/#ip-address-and-hostname)
 
 ## Next
 

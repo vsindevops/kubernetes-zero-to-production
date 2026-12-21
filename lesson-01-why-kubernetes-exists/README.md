@@ -29,7 +29,7 @@ curl -s localhost:4000/api/score
 ```
 
 ```text
-{"title":"IND vs AUS, 1st T20","batting":"IND","bowling":"AUS","runs":0,"wickets":0,"balls":0,"overs":"0.0","run_rate":0.0,"last_balls":[],"innings_over":false,"version":"1.0.0","served_by":"3e2db772bc4f"}
+{"title":"IND vs AUS, 1st T20","batting":"IND","bowling":"AUS","runs":0,"wickets":0,"balls":0,"overs":"0.0","run_rate":0.0,"last_balls":[],"innings_over":false,"version":"1.0.0","served_by":"fea4fb692959"}
 ```
 
 `served_by` is the hostname of the container that answered; on Docker, that's its short ID. Now stop the app and delete its data:
@@ -60,7 +60,7 @@ You can now use your cluster with:
 
 kubectl cluster-info --context kind-zero2prod
 
-Have a nice day! 👋
+Have a question, bug, or feature request? Let us know! https://kind.sigs.k8s.io/#community 🙂
 ```
 
 `kubectl` is the command you use to talk to a cluster. Ask it for the nodes:
@@ -71,9 +71,9 @@ kubectl get nodes
 
 ```text
 NAME                      STATUS     ROLES           AGE   VERSION
-zero2prod-control-plane   NotReady   control-plane   15s   v1.37.0
-zero2prod-worker          NotReady   <none>          1s    v1.37.0
-zero2prod-worker2         NotReady   <none>          1s    v1.37.0
+zero2prod-control-plane   NotReady   control-plane   12s   v1.37.0
+zero2prod-worker          NotReady   <none>          2s    v1.37.0
+zero2prod-worker2         NotReady   <none>          2s    v1.37.0
 ```
 
 Right after creation the nodes can say `NotReady` for a few seconds. Wait until all three are ready:
@@ -91,9 +91,9 @@ node/zero2prod-worker2 condition met
 
 ```text
 NAME                      STATUS   ROLES           AGE   VERSION
-zero2prod-control-plane   Ready    control-plane   26s   v1.37.0
-zero2prod-worker          Ready    <none>          12s   v1.37.0
-zero2prod-worker2         Ready    <none>          12s   v1.37.0
+zero2prod-control-plane   Ready    control-plane   23s   v1.37.0
+zero2prod-worker          Ready    <none>          13s   v1.37.0
+zero2prod-worker2         Ready    <none>          13s   v1.37.0
 ```
 
 The control-plane node runs Kubernetes itself. The two workers run your app.
@@ -162,8 +162,8 @@ pod/scoreboard condition met
 ```
 
 ```text
-NAME         READY   STATUS    RESTARTS   AGE   IP           NODE               NOMINATED NODE   READINESS GATES
-scoreboard   3/3     Running   0          19s   10.244.2.2   zero2prod-worker   <none>           <none>
+NAME         READY   STATUS    RESTARTS   AGE   IP           NODE                NOMINATED NODE   READINESS GATES
+scoreboard   3/3     Running   0          20s   10.244.3.2   zero2prod-worker2   <none>           <none>
 ```
 
 `3/3` means all three containers are ready. `NODE` is the worker that Kubernetes picked, and `IP` is the Pod's own address inside the cluster.
