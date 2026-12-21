@@ -1,0 +1,44 @@
+# A Deployment keeps the Pod running: delete it, and a new one takes its place.
+# The Pod itself is now a template, under spec.template.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scoreboard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scoreboard
+  template:
+    metadata:
+      labels:
+        app: scoreboard
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/vsindevops/scoreboard-web:1.0.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: API_URL
+              value: http://localhost:8000
+        - name: api
+          image: ghcr.io/vsindevops/scoreboard-api:1.0.0
+          ports:
+            - containerPort: 8000
+          env:
+            - name: PORT
+              value: "8000"
+            - name: DB_HOST
+              value: localhost
+            - name: DB_PASSWORD
+              value: change-me
+        - name: db
+          image: postgres:18.7-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: scoreboard
+            - name: POSTGRES_PASSWORD
+              value: change-me

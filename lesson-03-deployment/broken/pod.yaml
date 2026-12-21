@@ -1,0 +1,36 @@
+# One Pod, one network: every container shares the Pod's IP and its ports.
+# Two containers can't listen on the same port, so each gets its own.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scoreboard
+spec:
+  restartPolicy: Always    # like Docker's restart: always?
+  containers:
+    - name: web
+      image: ghcr.io/vsindevops/scoreboard-web:1.0.0
+      ports:
+        - containerPort: 8080
+      env:
+        - name: API_URL
+          value: http://localhost:8000
+    - name: api
+      image: ghcr.io/vsindevops/scoreboard-api:1.0.0
+      ports:
+        - containerPort: 8000
+      env:
+        - name: PORT
+          value: "8000"
+        - name: DB_HOST
+          value: localhost
+        - name: DB_PASSWORD
+          value: change-me
+    - name: db
+      image: postgres:18.7-alpine
+      ports:
+        - containerPort: 5432
+      env:
+        - name: POSTGRES_USER
+          value: scoreboard
+        - name: POSTGRES_PASSWORD
+          value: change-me

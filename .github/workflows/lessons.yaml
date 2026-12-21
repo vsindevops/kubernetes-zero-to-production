@@ -1,0 +1,45 @@
+# Keeps the labs honest:
+#  - every lesson's start/ matches the solution/ of the lesson before;
+#  - every lesson's solution/ comes up on a fresh kind cluster and the app answers.
+# Runs on every push, and once a week. The weekly run also tries kind's newest
+# Kubernetes, so a new release that breaks a lesson shows up as a failed check.
+name: lessons
+
+on:
+  push:
+    branches: ["**"] # branches only: a version tag starts images.yaml instead
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 3 * * 1" # Mondays, 03:30 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  continuity:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: .github/scripts/check-continuity.sh
+
+  solutions:
+    needs: continuity
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        kubernetes: [pinned, newest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Skip the newest-Kubernetes run except on the weekly schedule
+        if: matrix.kubernetes == 'newest' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        run: echo "SKIP=1" >> "$GITHUB_ENV"
+      - name: Install kind and create the cluster
+        if: env.SKIP != '1'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .github/scripts/create-cluster.sh "${{ matrix.kubernetes }}"
+      - name: Apply every lesson's solution and check the app answers
+        if: env.SKIP != '1'
+        run: .github/scripts/check-solutions.sh

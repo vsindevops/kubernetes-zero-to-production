@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scoreboard</title>
+<style>
+  :root {
+    --bg: #0b1120; --panel: #141d31; --chip: #22304a; --text: #eef2fb; --muted: #93a1bf;
+    --live: #22c55e; --four: #2563eb; --six: #7c3aed; --out: #dc2626; --wide: #64748b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { width: min(760px, 94vw); }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; color: var(--muted); }
+  .live { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: 2px; font-size: 14px; }
+  .live::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--live); animation: pulse 1.6s infinite; }
+  .live.stale { color: var(--muted); } .live.stale::before { background: var(--muted); animation: none; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .board { background: var(--panel); border-radius: 18px; padding: 30px 36px; }
+  .line { display: flex; align-items: baseline; gap: 18px; }
+  .team { font-size: 44px; font-weight: 700; color: var(--muted); }
+  .score { font-size: 104px; font-weight: 800; letter-spacing: -3px; font-variant-numeric: tabular-nums; line-height: 1; }
+  .meta { margin-top: 10px; font-size: 22px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .balls { display: flex; gap: 10px; margin-top: 24px; min-height: 46px; }
+  .ball { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); font-weight: 700; font-size: 18px; }
+  .ball.four { background: var(--four); } .ball.six { background: var(--six); }
+  .ball.out { background: var(--out); } .ball.wide { background: var(--wide); font-size: 15px; }
+  .banner { display: none; margin-top: 16px; padding: 14px 18px; border-radius: 12px; font-weight: 600; font-size: 18px;
+            background: rgba(220, 38, 38, .14); border: 1px solid rgba(220, 38, 38, .55); color: #fecaca; }
+  .scorer { margin-top: 16px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+  .scorer button { padding: 14px 0; border: 0; border-radius: 10px; background: var(--chip); color: var(--text);
+                   font: inherit; font-weight: 700; font-size: 18px; cursor: pointer; }
+  .scorer button:hover { filter: brightness(1.25); }
+  .scorer button:disabled { opacity: .4; cursor: default; }
+  footer { display: flex; justify-content: space-between; margin-top: 14px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">Scoreboard</h1>
+    <span class="live stale" id="live">LIVE</span>
+  </header>
+
+  <section class="board">
+    <div class="line"><span class="team" id="batting">&nbsp;</span><span class="score" id="score">&ndash;</span></div>
+    <div class="meta"><b id="overs">0.0</b> overs &middot; run rate <b id="rate">0.00</b> &middot; vs <span id="bowling"></span></div>
+    <div class="balls" id="balls"></div>
+  </section>
+
+  <div class="banner" id="banner" role="alert"></div>
+
+  <section class="scorer" aria-label="Scorer">
+    <button data-ball='{"runs":0}'>0</button>
+    <button data-ball='{"runs":1}'>1</button>
+    <button data-ball='{"runs":2}'>2</button>
+    <button data-ball='{"runs":3}'>3</button>
+    <button data-ball='{"runs":4}'>4</button>
+    <button data-ball='{"runs":6}'>6</button>
+    <button data-ball='{"wide":true}'>Wide</button>
+    <button data-ball='{"wicket":true}'>Out</button>
+  </section>
+
+  <footer>
+    <span id="served">waiting for the API&hellip;</span>
+    <span id="age"></span>
+  </footer>
+</main>
+
+<script>
+  // The page asks the API for the score every 2 seconds, through the same
+  // address it was loaded from: /api/... goes to nginx, and nginx passes it on.
+  const $ = (id) => document.getElementById(id);
+  let lastAnswer = 0;
+
+  async function api(path, options = {}) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 4000);
+    try {
+      const res = await fetch(path, { ...options, signal: stop.signal, cache: "no-store" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        const detail = body && body.detail ? ` (${body.detail})` : "";
+        throw new Error(`API error: ${res.status} ${res.statusText}${detail}`);
+      }
+      return body;
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error("No answer from the API in 4 seconds");
+      if (error instanceof TypeError) throw new Error("Lost connection to the app");
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function show(s) {
+    document.title = `${s.batting} ${s.runs}/${s.wickets} · ${s.title}`;
+    $("title").textContent = s.title;
+    $("batting").textContent = s.batting;
+    $("bowling").textContent = s.bowling;
+    $("score").textContent = `${s.runs}/${s.wickets}`;
+    $("overs").textContent = s.overs;
+    $("rate").textContent = s.run_rate.toFixed(2);
+    $("balls").innerHTML = s.last_balls.map((b) => {
+      const kind = b === "4" ? "four" : b === "6" ? "six" : b === "W" ? "out" : b === "wd" ? "wide" : "";
+      return `<span class="ball ${kind}">${b}</span>`;
+    }).join("");
+    $("served").textContent = `served by ${s.served_by} · api ${s.version}`;
+    document.querySelectorAll(".scorer button").forEach((b) => { b.disabled = s.innings_over; });
+    lastAnswer = Date.now();
+    $("banner").style.display = "none";
+  }
+
+  function fail(error) {
+    $("banner").textContent = error.message;
+    $("banner").style.display = "block";
+  }
+
+  function tick() {
+    const seconds = lastAnswer ? Math.round((Date.now() - lastAnswer) / 1000) : null;
+    $("age").textContent = seconds === null ? "" : `updated ${seconds}s ago`;
+    $("live").classList.toggle("stale", seconds === null || seconds > 5);
+  }
+
+  async function refresh() {
+    try { show(await api("/api/score")); } catch (error) { fail(error); }
+    tick();
+  }
+
+  document.querySelectorAll(".scorer button").forEach((button) => {
+    button.addEventListener("click", async () => {
+      try {
+        show(await api("/api/ball", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: button.dataset.ball,
+        }));
+      } catch (error) { fail(error); }
+    });
+  });
+
+  refresh();
+  setInterval(refresh, 2000);
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>

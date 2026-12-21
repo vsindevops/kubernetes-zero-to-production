@@ -1,0 +1,28 @@
+# The Scoreboard app on plain Docker: where lesson 1 starts.
+#   docker compose up -d      then open http://localhost:4000
+#   docker compose down -v    stop it and delete its data
+name: scoreboard
+
+services:
+  web:
+    image: ghcr.io/vsindevops/scoreboard-web:1.0.0
+    ports:
+      - "127.0.0.1:4000:8080"
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      - api
+
+  api:
+    image: ghcr.io/vsindevops/scoreboard-api:1.0.0
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: change-me
+    depends_on:
+      - db
+
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: scoreboard
+      POSTGRES_PASSWORD: change-me

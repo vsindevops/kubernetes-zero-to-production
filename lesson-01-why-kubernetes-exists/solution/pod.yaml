@@ -1,0 +1,27 @@
+# The same three containers as the Compose file, as one Pod.
+# Containers in a Pod share one network, so they find each other on localhost.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scoreboard
+spec:
+  containers:
+    - name: web
+      image: ghcr.io/vsindevops/scoreboard-web:1.0.0
+      env:
+        - name: API_URL
+          value: http://localhost:8000
+    - name: api
+      image: ghcr.io/vsindevops/scoreboard-api:1.0.0
+      env:
+        - name: DB_HOST
+          value: localhost
+        - name: DB_PASSWORD
+          value: change-me
+    - name: db
+      image: postgres:18.7-alpine
+      env:
+        - name: POSTGRES_USER
+          value: scoreboard
+        - name: POSTGRES_PASSWORD
+          value: change-me
